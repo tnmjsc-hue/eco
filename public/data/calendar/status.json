@@ -1,1 +1,1 @@
-{"failed_sources":["dol_schedule"],"failure_codes":{"dol_schedule":"http_502"},"last_attempt_at":"2026-11-29T07:55:59.540966Z","last_good_retained":true,"outcome":"source_error","schema_version":"1.0.0"}
+{"last_success_at":"2026-11-30T08:58:01.506527Z","outcome":"ok","schema_version":"1.0.0"}
