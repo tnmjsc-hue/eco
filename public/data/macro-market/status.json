@@ -1,1 +1,1 @@
-{"checked_at":"2026-12-03T16:04:30.671488+00:00","failure_code":"http_404","last_good_retained":true,"outcome":"error","reason":"source_or_verification_failed","source":"treasury_real","stage":"fetch_source"}
+{"checked_at":"2026-12-04T01:28:13.265035+00:00","last_good_retained":false,"outcome":"published","release_id":"market-3ae1ae623564b6b71f46"}
