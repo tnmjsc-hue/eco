@@ -1,1 +1,1 @@
-{"checked_at":"2026-12-10T14:51:14.730506+00:00","failure_code":"validation_or_pipeline_error","last_good_retained":true,"outcome":"error","reason":"source_or_verification_failed","source":"fed_usd","stage":"parse_measure"}
+{"checked_at":"2026-12-11T06:48:22.326553+00:00","failure_code":"validation_or_pipeline_error","last_good_retained":true,"outcome":"error","reason":"source_or_verification_failed","source":"fed_usd","stage":"parse_measure"}
