@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { verifyForexCalendar, verifyForexPointer, forexEventStatus } from '../public/forex-factory-model.js';
+import { verifyForexCalendar, verifyForexPointer, forexEventStatus, forexActualTone } from '../public/forex-factory-model.js';
 import { groupCalendarDays, selectEvents } from '../public/calendar-model.js';
 
 test('Forex Factory published release matches its immutable pointer and has verified private backup', async () => {
@@ -59,4 +59,40 @@ test('Vietnam calendar date groups split at 17:00 UTC and put date-only events f
   ]);
   assert.deepEqual(selectEvents(events,{start:'2026-11-26',end:'2026-11-26'}),[endOfDay]);
   assert.deepEqual(groupCalendarDays([]),[]);
+});
+
+test('Actual color compares forecast in the usual direction for each currency', () => {
+  const cases = [
+    ['USD','Non-Farm Employment Change','200K','150K','supportive'],
+    ['USD','Nonfarm Payrolls','-6K','92K','adverse'],
+    ['USD','Unemployment Claims','181K','195K','supportive'],
+    ['USD','Initial Jobless Claims','210K','200K','adverse'],
+    ['GBP','Claimant Count Change','16.5K','25.3K','supportive'],
+    ['GBP','ILO Unemployment Rate 3M','4.7%','4.6%','adverse'],
+    ['JPY','Unemployment Rate','2.5%','2.6%','supportive'],
+    ['JPY','Tokyo CPI ex Fresh Food YoY','3.0%','2.9%','supportive'],
+    ['USD','Core Personal Consumption Expenditure - Price Index MoM','0.2%','0.3%','adverse'],
+    ['GBP','Official Bank Rate','4.00%','4.25%','adverse'],
+    ['JPY','Retail Trade YoY','3.6%','2.7%','supportive'],
+    ['USD','JOLTS Job Openings','7.74M','7,440K','supportive'],
+    ['GBP','Goods Trade Balance','−22.4B','-21.0B','adverse'],
+    ['JPY','Current Account n.s.a. nsa','¥1.1T','¥900B','supportive'],
+    ['USD','Retail Sales MoM','0.0%','-0.1%','supportive'],
+    ['USD','Revised Unit Labor Costs q/q','-2.0%','-1.4%','adverse'],
+    ['USD','JOLTS Job Openings','1.01M','1,010,000',null],
+    ['USD','CPI m/m','0.2%','0.20%',null],
+    ['USD','CPI m/m','0.2%',null,null],
+    ['USD','CPI m/m',null,'0.2%',null],
+    ['USD','CPI m/m','0.2%','0.2',null],
+    ['USD','JOLTS Job Openings','$7.1M','£7.0M',null],
+    ['JPY','BOJ Policy Rate','<1.50%','1.25%',null],
+    ['GBP','MPC Official Bank Rate Votes','4-0-5','5-0-4',null],
+    ['USD','Crude Oil Inventories','-2.1M','2.1M',null],
+    ['USD','Unrecognized Release','20','10',null],
+    ['EUR','CPI m/m','0.3%','0.2%',null],
+  ];
+  for (const [currency,title,actual,forecast,expected] of cases) {
+    assert.equal(forexActualTone({currency,title,actual,forecast,previous:'999',impact:'high'}),expected,title);
+  }
+  assert.equal(forexActualTone({currency:'USD',title:'CPI m/m',actual:'0.3%',forecast:'0.2%',impact:'holiday'}),null);
 });

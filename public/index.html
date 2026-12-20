@@ -7,10 +7,10 @@
   <meta name="description" content="ECO Ethereum Core 10 experimental research dashboard with daily scores and indicator results.">
   <title>ECO | Ethereum Core 10 Experimental</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="/styles.css?v=calendar-no-live-panel-1">
+  <link rel="stylesheet" href="/styles.css?v=calendar-actual-tone-1">
   <script defer src="/vendor/echarts.min.js?v=6.1.0"></script>
   <script defer src="/vendor/lucide.min.js?v=0.468.0"></script>
-  <script type="module" src="/app.js?v=calendar-usd-gbp-jpy-1"></script>
+  <script type="module" src="/app.js?v=calendar-actual-tone-1"></script>
 </head>
 <body>
   <a class="skip" href="#main">Đến nội dung</a>
@@ -72,6 +72,11 @@
             <div><span id="ff-watch-status" role="status"></span><b id="ff-countdown" hidden></b></div>
           </div>
           <p class="small muted">Chọn tên sự kiện để theo dõi. Giờ và số kỳ trước có thể được nguồn điều chỉnh.</p>
+          <p class="small muted cal-bias-legend">
+            <span>Thực tế / Dự báo</span>
+            <b class="cal-actual-supportive">Tiền tệ · Có thể được hỗ trợ</b>
+            <b class="cal-actual-adverse">Tiền tệ · Có thể chịu áp lực</b>
+          </p>
           <div class="table-wrap cal-table-wrap"><table id="cal-rows" class="cal-table"><thead><tr><th>Giờ</th><th>Tiền tệ</th><th>Ảnh hưởng</th><th>Sự kiện</th><th>Thực tế</th><th>Dự báo</th><th>Kỳ trước</th><th>Trạng thái</th></tr></thead></table></div>
           <p id="cal-empty" class="notice" hidden>Không có sự kiện trong bộ lọc này</p>
         </section>

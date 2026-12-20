@@ -1,6 +1,6 @@
 import { translate as t, numberLocale } from './i18n.js?v=calendar-feeds-2';
 import { VIETNAM_TIME_ZONE, dayInZone, selectEvents, groupCalendarDays } from './calendar-model.js?v=calendar-vn-days-1';
-import { verifyForexPointer, verifyForexCalendar, forexEventStatus } from './forex-factory-model.js?v=calendar-usd-gbp-jpy-1';
+import { verifyForexPointer, verifyForexCalendar, forexEventStatus, forexActualTone } from './forex-factory-model.js?v=calendar-actual-tone-1';
 
 const REFRESH_MS = 60_000;
 const labels = {
@@ -87,6 +87,14 @@ function addReading(row, key, label, event) {
   const value = event[key];
   const cell = node('td', value ?? '—', value === null ? 'muted' : 'cal-value');
   cell.dataset.label = t(label);
+  if (key === 'actual') {
+    const tone = forexActualTone(event);
+    if (tone) {
+      cell.classList.add('cal-actual-' + tone);
+      cell.title = event.currency + ' · ' + t(tone === 'supportive' ? 'Có thể được hỗ trợ' : 'Có thể chịu áp lực') + ' · ' + t('Thực tế') + ' / ' + t('Dự báo');
+      cell.setAttribute('aria-label', value + ' · ' + cell.title);
+    }
+  }
   if (key === 'previous' && event.previous_initial !== null) {
     const revision = node('small', t('Trước điều chỉnh') + ' ' + event.previous_initial, 'ff-initial');
     cell.append(revision);
