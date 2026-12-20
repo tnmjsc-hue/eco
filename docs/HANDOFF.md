@@ -1,5 +1,7 @@
 # Bàn giao triển khai ETH Cycle Index
 
+**CAL-FOREX-FACTORY-RECOVERY — IN_PROGRESS (2026-12-21):** Production ngày 20/12 báo fetch http_403, bản tốt cuối 02/12. GitHub runner bị từ chối. Cùng URL công khai qua máy Windows trả HTTP 200, parser 725 sự kiện và 334 actual. Đưa collector vào Task Scheduler, ghi capture R2 private rồi cho workflow dùng capture đã xác minh. Snapshot công bố dự kiến ff-calendar-d336b8ad647398d1ca7c. Tiếp tục test và verify deployment.
+
 **CAL-FOREX-FACTORY-LIVE-PANEL — LOCAL_VERIFIED (2026-11-26):** Bỏ khối mở lịch Forex Factory Live và dòng mô tả theo yêu cầu, dọn CSS, chuỗi dịch và cập nhật README/runbook. Bảng vẫn ghi nguồn Forex Factory ở tiêu đề. Browser check xác nhận đã bỏ liên kết và mô tả, nhóm ngày UTC+7, đếm ngược và kiểm snapshot đạt. Local oracle 17/17, Node 48/48, validator, syntax, diff check và browser lịch/Dashboard bốn viewport đạt. Snapshot ff-calendar-c80510e1492f8f94b215, protocol macro-cross-v1.0.1, không sửa dữ liệu hay điểm. Kế tiếp xác minh CI/Pages.
 
 **CAL-FOREX-FACTORY-ROW-LINK — LOCAL_VERIFIED (2026-11-26):** Bỏ nhãn và liên kết Forex Factory trong từng hàng. Tên sự kiện tiếp tục là nút chọn để theo dõi. URL nguồn vẫn thuộc hợp đồng dữ liệu forex-factory-calendar-v1.0.0. CSS và chuỗi cache module được cập nhật, browser check xác nhận không có thẻ liên kết trong cột sự kiện. Local oracle 17/17, Node 48/48, validator, syntax, diff check và browser lịch/Dashboard bốn viewport đạt. Snapshot ff-calendar-c80510e1492f8f94b215. Không sửa assessment hay lịch sử điểm. Kế tiếp xác minh CI và Cloudflare Pages.

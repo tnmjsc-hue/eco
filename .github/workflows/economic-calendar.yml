@@ -52,7 +52,7 @@ jobs:
           R2_BUCKET: eco-eth-private
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python -m eco.forex_factory
+        run: python -m eco.forex_factory --prefer-private-capture
       - name: Verify Forex Factory release contract
         id: forex_verify
         if: steps.forex.outcome == 'success'

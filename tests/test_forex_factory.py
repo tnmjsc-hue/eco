@@ -1,5 +1,6 @@
+import gzip
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -89,3 +90,39 @@ class ForexFactoryTests(TestCase):
                 self.assertEqual(first_release.read_bytes(), body)
                 updated = json.loads((output / "releases" / second["release_id"] / "calendar.json").read_bytes())
                 self.assertEqual(updated["revision_of"], first["release_id"])
+
+    def test_private_capture_readback_and_freshness(self):
+        now = datetime.now(ff.UTC)
+        day = (now + timedelta(hours=7)).date()
+        start, end = day - timedelta(days=30), day + timedelta(days=30)
+        raw = b"calendar html"
+        raw_hash = ff.digest(raw)
+        key = ff.CAPTURE_PREFIX + raw_hash + ".html.gz"
+        zipped = gzip.compress(raw)
+        metadata = {
+            "calendar_version": ff.VERSION, "url": ff.range_url(start, end), "charset": "utf-8",
+            "retrieved_at": ff.stamp(now), "coverage_start": start.isoformat(), "coverage_end": end.isoformat(),
+            "raw_sha256": raw_hash, "gzip_sha256": ff.digest(zipped), "key": key,
+        }
+        storage = {ff.CAPTURE_POINTER: ff.encode(metadata), key: zipped}
+        with patch.object(ff, "private_snapshot_request", return_value=lambda method, name: storage.get(name)):
+            self.assertEqual(ff.load_private_capture(now), (raw, "utf-8", ff.stamp(now), start, end))
+            with self.assertRaisesRegex(ValueError, "freshness"):
+                ff.load_private_capture(now + timedelta(hours=7))
+            storage[key] = b"corrupted"
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                ff.load_private_capture(now)
+
+    def test_private_capture_published_with_original_retrieval_time(self):
+        event, = ff.parse_calendar(page(), "utf-8", START, END)
+        captured_at = "2026-11-26T03:30:00Z"
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            with (patch.object(ff, "load_private_capture", return_value=(b"raw html", "utf-8", captured_at, START, END)),
+                  patch.object(ff, "parse_calendar", return_value=[event]),
+                  patch.object(ff, "backup_snapshot", return_value=[]),
+                  patch.object(ff, "fetch_calendar") as direct):
+                ff.run_batch(root, START, prefer_private_capture=True)
+                direct.assert_not_called()
+            status = json.loads((root / "public/data/forex-factory/status.json").read_bytes())
+            self.assertEqual(status["last_success_at"], captured_at)

@@ -4,13 +4,14 @@ import argparse
 from datetime import date, datetime, time, timedelta
 import gzip
 import html
+import io
 import json
 from pathlib import Path
 import re
 import urllib.request
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .calendar import ROOT, UTC, backup_snapshot, digest, encode, retry_transient, safe_failure_code, stamp, write_json
+from .calendar import ROOT, UTC, backup_snapshot, digest, encode, private_snapshot_request, retry_transient, safe_failure_code, stamp, write_json
 
 SOURCE = "https://calendar.forexfactory.com/calendar"
 VERSION = "forex-factory-calendar-v1.0.0"
@@ -19,6 +20,9 @@ IMPACTS = {"low", "medium", "high", "holiday"}
 HASH = r"[a-f0-9]{64}"
 RELEASE = r"ff-calendar-[a-f0-9]{20}"
 MAX_BODY_BYTES = 8_000_000
+CAPTURE_PREFIX = "staged/forex-factory/"
+CAPTURE_POINTER = CAPTURE_PREFIX + "latest.json"
+MAX_CAPTURE_AGE = timedelta(hours=6)
 
 
 class ForexFactoryError(ValueError):
@@ -136,6 +140,72 @@ def parse_calendar(body, charset, start, end):
     return events
 
 
+def capture_to_private_storage():
+    """Collect on a machine with normal access to the source, before hosted publication."""
+    today = (datetime.now(UTC) + timedelta(hours=7)).date()
+    start, end = today - timedelta(days=30), today + timedelta(days=30)
+    url = range_url(start, end)
+    raw, charset = fetch_calendar(url)
+    retrieved_at = stamp(datetime.now(UTC))
+    events = parse_calendar(raw, charset, start, end)
+    raw_hash = digest(raw)
+    key = CAPTURE_PREFIX + raw_hash + ".html.gz"
+    zipped = gzip.compress(raw, mtime=0)
+    request = private_snapshot_request()
+    existing = request("GET", key)
+    if existing is None:
+        request("PUT", key, zipped)
+    # Different gzip implementations can produce different bytes for the same HTML.
+    stored = request("GET", key)
+    if not stored or digest(gzip.decompress(stored)) != raw_hash:
+        raise ForexFactoryError("capture_readback", "Private capture checksum mismatch")
+    metadata = {
+        "calendar_version": VERSION, "url": url, "charset": charset,
+        "retrieved_at": retrieved_at, "coverage_start": start.isoformat(),
+        "coverage_end": end.isoformat(), "raw_sha256": raw_hash,
+        "gzip_sha256": digest(stored), "key": key,
+    }
+    prior_bytes = request("GET", CAPTURE_POINTER)
+    if prior_bytes:
+        previous = json.loads(prior_bytes)
+        if previous["retrieved_at"] > retrieved_at:
+            raise ForexFactoryError("capture_older", "Private capture would move backward")
+    pointer = encode(metadata)
+    request("PUT", CAPTURE_POINTER, pointer)
+    if request("GET", CAPTURE_POINTER) != pointer:
+        raise ForexFactoryError("capture_readback", "Private capture pointer readback failed")
+    return {"retrieved_at": retrieved_at, "rows": len(events), "actuals": sum(e["actual"] is not None for e in events)}
+
+
+def load_private_capture(now):
+    request = private_snapshot_request()
+    pointer = request("GET", CAPTURE_POINTER)
+    if pointer is None:
+        raise ForexFactoryError("capture_missing", "Private capture is unavailable")
+    metadata = json.loads(pointer)
+    raw_hash = metadata["raw_sha256"]
+    start = date.fromisoformat(metadata["coverage_start"])
+    end = date.fromisoformat(metadata["coverage_end"])
+    retrieved_at = datetime.fromisoformat(metadata["retrieved_at"].replace("Z", "+00:00"))
+    if (metadata["calendar_version"] != VERSION or not re.fullmatch(HASH, raw_hash)
+            or metadata["key"] != CAPTURE_PREFIX + raw_hash + ".html.gz"
+            or metadata["url"] != range_url(start, end) or (end - start).days != 60):
+        raise ForexFactoryError("capture_invalid", "Private capture metadata is invalid")
+    if not timedelta(0) <= now - retrieved_at <= MAX_CAPTURE_AGE:
+        raise ForexFactoryError("capture_stale", "Private capture is outside its freshness window")
+    expected_day = (retrieved_at + timedelta(hours=7)).date()
+    if start != expected_day - timedelta(days=30):
+        raise ForexFactoryError("capture_invalid", "Private capture date coverage is invalid")
+    zipped = request("GET", metadata["key"])
+    if not zipped or digest(zipped) != metadata["gzip_sha256"]:
+        raise ForexFactoryError("capture_readback", "Private capture gzip checksum mismatch")
+    with gzip.GzipFile(fileobj=io.BytesIO(zipped)) as stream:
+        raw = stream.read(MAX_BODY_BYTES + 1)
+    if not raw or len(raw) > MAX_BODY_BYTES or digest(raw) != raw_hash:
+        raise ForexFactoryError("capture_readback", "Private capture raw checksum mismatch")
+    return raw, metadata["charset"], stamp(retrieved_at), start, end
+
+
 def read_latest(public):
     file = public / "latest.json"
     if not file.exists():
@@ -155,7 +225,7 @@ def read_latest(public):
     return pointer
 
 
-def run_batch(root=ROOT, today=None):
+def run_batch(root=ROOT, today=None, prefer_private_capture=False):
     started = datetime.now(UTC)
     today = today or (started + timedelta(hours=7)).date()
     start, end = today - timedelta(days=30), today + timedelta(days=30)
@@ -165,8 +235,29 @@ def run_batch(root=ROOT, today=None):
         last = read_latest(public)
         url = range_url(start, end)
         stage = "fetch"
-        raw, charset = fetch_calendar(url)
-        retrieved_at = stamp(datetime.now(UTC))
+        if prefer_private_capture:
+            try:
+                capture = load_private_capture(datetime.now(UTC))
+                if last:
+                    previous = json.loads((public / "releases" / last["release_id"] / "calendar.json").read_bytes())
+                    previous_at = previous["source"]["retrieved_at"]
+                    status_path = public / "status.json"
+                    if status_path.exists():
+                        prior_status = json.loads(status_path.read_bytes())
+                        if prior_status.get("release_id") == last["release_id"]:
+                            previous_at = max(previous_at, prior_status.get("last_success_at") or previous_at)
+                    if capture[2] < previous_at:
+                        raise ForexFactoryError("capture_older", "Private capture predates the published release")
+                raw, charset, retrieved_at, start, end = capture
+                url = range_url(start, end)
+            except ForexFactoryError as exc:
+                if exc.code not in {"capture_missing", "capture_stale", "capture_older"}:
+                    raise
+                raw, charset = fetch_calendar(url)
+                retrieved_at = stamp(datetime.now(UTC))
+        else:
+            raw, charset = fetch_calendar(url)
+            retrieved_at = stamp(datetime.now(UTC))
         stage = "parse"
         events = parse_calendar(raw, charset, start, end)
         content = {"coverage_start": start.isoformat(), "coverage_end": end.isoformat(), "events": events}
@@ -212,5 +303,11 @@ def run_batch(root=ROOT, today=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--today", type=date.fromisoformat, help="Override the Vietnam calendar date")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--capture", action="store_true", help="Collect a verified raw snapshot into private R2 staging")
+    mode.add_argument("--prefer-private-capture", action="store_true", help="Use a fresh verified R2 capture before attempting the source")
     args = parser.parse_args()
-    print(json.dumps(run_batch(today=args.today)))
+    if args.capture:
+        print(json.dumps(capture_to_private_storage()))
+    else:
+        print(json.dumps(run_batch(today=args.today, prefer_private_capture=args.prefer_private_capture)))

@@ -448,10 +448,8 @@ def fetch_source(key, cache, now, max_age, url=None):
     write_json(file, old)
     return old
 
-def backup_snapshot(folder, prefix="calendar"):
-    """Bucket-limited SigV4 PUT/GET. No credentials, raw bodies or signed URLs in logs."""
-    if prefix not in {"calendar", "macro-market", "forex-factory"}:
-        raise ValueError("invalid private snapshot prefix")
+def private_snapshot_request():
+    """Return a bucket-limited SigV4 PUT/GET client for private snapshots."""
     account = os.environ.get("R2_ACCOUNT_ID", "")
     bucket = os.environ.get("R2_BUCKET", "eco-eth-private")
     access = os.environ.get("R2_ACCESS_KEY_ID", "")
@@ -482,6 +480,14 @@ def backup_snapshot(folder, prefix="calendar"):
             if method == "GET" and exc.code == 404:
                 return None
             raise ValueError(f"R2 {method}: HTTP {exc.code}") from None
+    return request
+
+
+def backup_snapshot(folder, prefix="calendar"):
+    """Bucket-limited SigV4 PUT/GET. No credentials, raw bodies or signed URLs in logs."""
+    if prefix not in {"calendar", "macro-market", "forex-factory"}:
+        raise ValueError("invalid private snapshot prefix")
+    request = private_snapshot_request()
     results = []
     for file in sorted(folder.iterdir(), key=lambda p: (p.name == "manifest.json", p.name)):
         key = f"raw/{prefix}/{folder.name}/{file.name}"

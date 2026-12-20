@@ -12,6 +12,12 @@ Ngày 26/11/2026 người dùng xác nhận đã được cấp phép dùng ngu�
 - `python -m eco.forex_factory` lưu HTML gzip, bản chuẩn hóa và manifest vào R2 riêng tư với từng SHA-256 và readback. Release công khai chỉ gồm trường lịch chuẩn hóa và provenance; pointer đối chiếu hash của release bất biến. Nội dung không đổi giữ release, chỉ cập nhật lần kiểm. Lỗi HTML, R2 hoặc checksum giữ bản tốt gần nhất. Chạy cùng batch lịch kinh tế hiện hữu, tải từ backend, không gọi nguồn từ trang ECO.
 - Dự báo trong bảng là từ snapshot hiện hành. Đánh giá v1 cần vintage dự báo thật sự ghi nhận trước công bố và định nghĩa metric đã kiểm chứng. Kịch bản ECO tiếp tục lấy input đã pin từ luồng số liệu chính thức bên dưới.
 
+### Thu thập Forex Factory khi runner bị từ chối
+
+Từ 21/12/2026, tác vụ Windows ETH-CBBI Forex Factory Collector chạy mỗi hai giờ và khi đăng nhập. Lệnh `scripts/run-forex-factory-capture.ps1` đọc quyền R2 giới hạn bucket từ DPAPI và gọi `python -m eco.forex_factory --capture`. Collector kiểm toàn bộ phạm vi, lưu HTML gzip bất biến vào R2 private ở `staged/forex-factory/`, kiểm hash và đọc lại trước khi ghi pointer capture. Không cần GitHub credential trên máy để thu thập. Log ở `%APPDATA%/ETH-CBBI/forex-factory-collector.log`.
+
+Workflow lịch kinh tế đọc capture bằng `--prefer-private-capture`. Capture tối đa sáu giờ, đúng range, URL và hash mới được dùng. Publisher kiểm parser và backup riêng trước khi đổi release; thời gian tải ghi theo collector. Khi capture chưa có, hết hạn hoặc cũ hơn lần công bố, workflow kiểm trực tiếp URL nguồn. Nếu cả hai đường truy cập lỗi thì giữ release trước và ghi trạng thái lỗi. Collector phụ thuộc máy Windows đang hoạt động và tài khoản đăng nhập. Từ máy có quyền truy cập, có thể chạy collector thủ công rồi gọi workflow_dispatch để cập nhật ngay.
+
 ## Số liệu chính thức Mỹ dùng trong đánh giá ECO
 
 | Nguồn ECO | Đường dữ liệu | Phạm vi |
