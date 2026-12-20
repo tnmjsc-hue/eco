@@ -29,7 +29,11 @@ class CalendarFeedsTest(unittest.TestCase):
         return parse_primary(json.dumps(body), self.now)
 
     def test_primary_value_and_vietnam_day(self):
-        events, _, _ = self.parse(self.primary(actual="0"))
+        body = self.primary(actual="0")
+        body["events"] += [{**body["events"][0], "id": "other", "currency": "EUR"}]
+        body["count"] = 2
+        events, _, _ = self.parse(body)
+        self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["actual"], "0")
         self.assertEqual(events[0]["source_day"], "2026-12-22")
         self.assertEqual(events[0]["provider"], "showmytrades")
@@ -55,7 +59,8 @@ class CalendarFeedsTest(unittest.TestCase):
     def test_fallback_explicit_offset_and_missing_actual(self):
         row = dict(title="Example", country="USD", impact="High",
                    date="2026-12-21T12:05:00-05:00", forecast="1%", previous="")
-        events, _, _ = parse_fallback(json.dumps([row]), self.now)
+        events, _, _ = parse_fallback(json.dumps([row, {**row, "country": "AUD"}]), self.now)
+        self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["source_day"], "2026-12-22")
         self.assertIsNone(events[0]["actual"])
         self.assertIsNone(events[0]["previous"])
@@ -68,7 +73,8 @@ class CalendarFeedsTest(unittest.TestCase):
         old, start, _ = self.parse(body)
         future, _, _ = self.parse(self.primary(id="removed"))
         new, _, _ = self.parse(self.primary(time=when.isoformat(), ts=int(when.timestamp())))
-        merged = merge_history(old + future, new, start, self.now)
+        old_other = {**old[0], "id": old[0]["id"] + 1, "currency": "EUR"}
+        merged = merge_history(old + future + [old_other], new, start, self.now)
         self.assertEqual(len(merged), 1)
         self.assertEqual(merged[0]["actual"], "0")
         self.assertEqual(merge_history(old, [], start, self.now), old)

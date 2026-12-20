@@ -1,6 +1,6 @@
 import { translate as t, numberLocale } from './i18n.js?v=calendar-feeds-2';
 import { VIETNAM_TIME_ZONE, dayInZone, selectEvents, groupCalendarDays } from './calendar-model.js?v=calendar-vn-days-1';
-import { verifyForexPointer, verifyForexCalendar, forexEventStatus } from './forex-factory-model.js?v=calendar-feeds-2';
+import { verifyForexPointer, verifyForexCalendar, forexEventStatus } from './forex-factory-model.js?v=calendar-usd-gbp-jpy-1';
 
 const REFRESH_MS = 60_000;
 const labels = {

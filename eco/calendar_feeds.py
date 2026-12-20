@@ -12,15 +12,17 @@ import urllib.request
 from .calendar import ROOT, UTC, backup_snapshot, digest, encode, private_snapshot_request, retry_transient, safe_failure_code, stamp, write_json
 from .forex_factory import IMPACTS, clean_text, source_value
 
-VERSION = "economic-calendar-feeds-v2.0.0"
-PRIMARY = "https://showmytrades.com/api/public/calendar/v1?impact=all&days=30"
+PREVIOUS_VERSION = "economic-calendar-feeds-v2.0.0"
+VERSION = "economic-calendar-feeds-v2.1.0"
+PREVIOUS_PRIMARY = "https://showmytrades.com/api/public/calendar/v1?impact=all&days=30"
+PRIMARY = "https://showmytrades.com/api/public/calendar/v1?currency=USD,GBP,JPY&impact=all&days=30"
 FALLBACK = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 PREFIX = "raw/calendar-feeds/"
 POINTER = "staged/calendar-feeds/latest.json"
 PUBLIC = "public/data/forex-factory"
 FILES = ("calendar.json", "sources.json.gz", "manifest.json")
 MAX_AGE = timedelta(hours=6)
-CURRENCIES = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "CNY"}
+CURRENCIES = {"USD", "GBP", "JPY"}
 
 
 def instant(value):
@@ -51,7 +53,7 @@ def fetch(url):
 
 
 def event(provider, source_id, title, currency, impact, scheduled, day, masked, actual, forecast, previous):
-    if currency not in CURRENCIES | {"All"} or impact not in IMPACTS or not title or not source_id:
+    if currency not in CURRENCIES or impact not in IMPACTS or not title or not source_id:
         raise ValueError("invalid calendar event")
     # A stable, provider-scoped integer that fits JavaScript's exact integer range.
     event_id = int(digest(f"{provider}:{source_id}".encode())[:12], 16) + 1
@@ -78,6 +80,8 @@ def parse_primary(raw, now):
         raise ValueError("incomplete ShowMyTrades calendar response")
     events = []
     for row in rows:
+        if row["currency"] not in CURRENCIES:
+            continue
         when = instant(row["time"])
         if type(row["ts"]) is not int or row["ts"] != int(when.timestamp()) or not start <= when <= end:
             raise ValueError("ShowMyTrades event timestamp mismatch")
@@ -89,6 +93,8 @@ def parse_primary(raw, now):
         events.append(event("showmytrades", clean_text(row["id"], 180), clean_text(row["title"], 180),
                             row["currency"], row["impact"], when, day, masked,
                             source_value(row["actual"]), source_value(row["forecast"]), source_value(row["previous"])))
+    if not events:
+        raise ValueError("ShowMyTrades calendar has no requested currencies")
     unique(events)
     return events, start, end
 
@@ -106,6 +112,8 @@ def parse_fallback(raw, now):
         masked = "All Day" if impact == "holiday" else None
         day = date.fromisoformat(row["date"][:10]) if masked else vn_day(when)
         dates.append(when)
+        if currency not in CURRENCIES:
+            continue
         # The weekly export has no Actual field and no stable event identifier.
         if (masked and day < vn_day(now)) or (not masked and when < now):
             continue
@@ -132,7 +140,7 @@ def merge_history(previous, incoming, start, now):
     for old in previous:
         row = {**old, "provider": old.get("provider", "forex-factory-html")}
         day = date.fromisoformat(row["source_day"])
-        if day < cutoff:
+        if day < cutoff or row["currency"] not in CURRENCIES:
             continue
         if row["id"] in current:
             new = current[row["id"]]
@@ -198,8 +206,11 @@ def read_capture(request, optional=False):
     manifest = json.loads(files["manifest.json"])
     sources = json.loads(gzip.decompress(files["sources.json.gz"]))
     source = data["source"]
-    if (data["calendar_version"] != VERSION or data["release_id"] != release
-            or source["url"] != {"showmytrades": PRIMARY, "forex-factory-feed": FALLBACK}.get(source["provider"])
+    version = data["calendar_version"]
+    expected_primary = PRIMARY if version == VERSION else PREVIOUS_PRIMARY
+    if (version not in {VERSION, PREVIOUS_VERSION} or data["release_id"] != release
+            or source["url"] != {"showmytrades": expected_primary, "forex-factory-feed": FALLBACK}.get(source["provider"])
+            or (version == VERSION and any(row["currency"] not in CURRENCIES for row in data["events"]))
             or digest(encode({key: data[key] for key in ("coverage_start", "coverage_end", "events")})) != data["content_sha256"]
             or digest(files["calendar.json"]) != manifest["calendar_sha256"]
             or digest(base64.b64decode(sources[source["url"]], validate=True)) != source["sha256"]):
@@ -259,6 +270,8 @@ def publish(root=ROOT):
     started = datetime.now(UTC)
     try:
         data = read_capture(private_snapshot_request())
+        if data["calendar_version"] != VERSION:
+            raise ValueError("calendar capture must use current currency scope")
         captured = instant(data["source"]["retrieved_at"])
         if not timedelta(0) <= started - captured <= MAX_AGE:
             raise ValueError("calendar capture is stale")
