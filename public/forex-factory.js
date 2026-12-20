@@ -1,6 +1,6 @@
-import { translate as t, numberLocale } from './i18n.js?v=calendar-vn-days-1';
+import { translate as t, numberLocale } from './i18n.js?v=calendar-feeds-2';
 import { VIETNAM_TIME_ZONE, dayInZone, selectEvents, groupCalendarDays } from './calendar-model.js?v=calendar-vn-days-1';
-import { verifyForexPointer, verifyForexCalendar, forexEventStatus } from './forex-factory-model.js?v=forex-factory-feed-1';
+import { verifyForexPointer, verifyForexCalendar, forexEventStatus } from './forex-factory-model.js?v=calendar-feeds-2';
 
 const REFRESH_MS = 60_000;
 const labels = {
@@ -110,10 +110,11 @@ function render() {
   }) : [];
   $('cal-count').textContent = rows.length + ' ' + t('sự kiện') + ' · ' + t('Việt Nam (UTC+7)');
   const stale = !state.health || state.health.outcome !== 'ok'
-    || Date.now() - Date.parse(state.health.last_success_at) > 30 * 3600000;
+    || Date.now() - Date.parse(state.health.last_success_at) > 6 * 3600000;
   const freshness = $('ff-freshness');
   const dateTime = new Intl.DateTimeFormat(numberLocale(), {timeZone:VIETNAM_TIME_ZONE, dateStyle:'medium',timeStyle:'short'});
-  freshness.textContent = t('Snapshot Forex Factory') + ' · ' + dateTime.format(new Date(state.data.source.retrieved_at))
+  const provider = state.data.source.provider === 'showmytrades' ? 'ShowMyTrades' : 'Forex Factory';
+  freshness.textContent = provider + ' · ' + dateTime.format(new Date(state.data.source.retrieved_at))
     + ' · ' + t('Phạm vi lịch') + ' ' + state.data.coverage_start + ' → ' + state.data.coverage_end
     + (stale ? ' · ' + t('Dữ liệu có thể đã cũ') : '');
   freshness.classList.toggle('negative',stale);
@@ -183,7 +184,7 @@ function render() {
 
 async function fetchJson(path) {
   const response = await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(12000)});
-  if (!response.ok) throw Error('Chưa tải được lịch Forex Factory.');
+  if (!response.ok) throw Error('Chưa tải được lịch kinh tế.');
   return response.json();
 }
 
@@ -201,7 +202,7 @@ export async function refreshForexCalendar(force = false) {
     }
     if (state.data?.release_id !== pointer.release_id) {
       const response = await fetch(pointer.url,{signal:AbortSignal.timeout(15000)});
-      if (!response.ok) throw Error('Chưa tải được lịch Forex Factory.');
+      if (!response.ok) throw Error('Chưa tải được lịch kinh tế.');
       const bytes = await response.arrayBuffer();
       const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))]
         .map(byte => byte.toString(16).padStart(2,'0')).join('');
@@ -221,11 +222,11 @@ export async function refreshForexCalendar(force = false) {
     state.health = health.outcome === 'ok' && health.release_id === pointer.release_id && Number.isFinite(Date.parse(health.last_success_at)) ? health : null;
     if (state.health?.last_success_at !== previousHealth?.last_success_at) render();
     $('ff-error').hidden = state.health !== null;
-    $('ff-error-text').textContent = t('Nguồn Forex Factory đang lỗi. Bảng giữ bản gần nhất đã xác minh.');
+    $('ff-error-text').textContent = t('Nguồn lịch kinh tế đang lỗi. Bảng giữ bản gần nhất đã xác minh.');
   } catch {
     state.health = null;
     $('ff-error').hidden = false;
-    $('ff-error-text').textContent = t(state.data ? 'Nguồn Forex Factory đang lỗi. Bảng giữ bản gần nhất đã xác minh.' : 'Chưa tải được lịch Forex Factory.');
+    $('ff-error-text').textContent = t(state.data ? 'Nguồn lịch kinh tế đang lỗi. Bảng giữ bản gần nhất đã xác minh.' : 'Chưa tải được lịch kinh tế.');
     render();
   } finally {
     $('ff-loading').hidden = true;

@@ -2,21 +2,15 @@
 
 CAL-02, ngày 08/10/2026; `us-macro-calendar-v1.1.0`, schema `1.1.0`. Tab `#calendar` độc lập với methodology, điểm và lịch sử Core 10.
 
-## Lịch toàn cầu Forex Factory
+## Lịch kinh tế toàn cầu
 
-Ngày 26/11/2026 người dùng xác nhận đã được cấp phép dùng nguồn. Bảng chính đọc snapshot `forex-factory-calendar-v1.0.0` từ tên miền lịch chính thức. Ghép dải 30 ngày trước/sau theo ngày Việt Nam bằng URL range công khai. Parser đọc state JSON nhúng trong HTML, đối chiếu phạm vi ngày và ID từng hàng với bảng HTML. Lịch Weekly Export JSON được đối chiếu, nhưng chỉ có lịch, dự báo và kỳ trước. [Lịch Forex Factory](https://calendar.forexfactory.com/calendar).
+Từ 21/12/2026, bảng dùng `economic-calendar-feeds-v2.0.0`. Nguồn chính là [ShowMyTrades Economic Calendar API](https://showmytrades.com/docs/api/economic-calendar), API công khai cho phép tích hợp lịch vào ứng dụng, cache và hiển thị cho người dùng. ECO ghi attribution trong bảng và chỉ phát hành tài sản hiển thị đã chuẩn hóa; response nguồn giữ private.
 
-- Hiển thị số thực tế, dự báo và kỳ trước theo chuỗi giá trị nguồn. Khi có điều chỉnh, bảng dùng số kỳ trước đã sửa và hiện cả số trước điều chỉnh. Ô trống giữ dấu —.
-- Epoch được đổi sang UTC khi lưu. Bảng và bộ lọc dùng giờ Việt Nam (UTC+7). Sự kiện được nhóm theo ngày Việt Nam và xếp theo giờ trong ngày. Sự kiện cả ngày hoặc chưa rõ giờ đứng đầu nhóm theo ngày và nhãn nguồn, không có đếm ngược. Thời điểm lấy snapshot tách biệt với giờ công bố dự kiến và chưa đo được giờ nguồn nhận tin.
-- Đếm ngược cập nhật mỗi giây cho sự kiện đang theo dõi. Sau giờ dự kiến, sự kiện có chỉ tiêu số chuyển sang chờ trong tối đa một giờ nếu snapshot chưa có actual, sau đó hiển thị chưa có số thực tế. Bản phát hành mới có actual sẽ hiện số nguồn. Trình duyệt đang mở kiểm tra snapshot mỗi phút. Thời gian có snapshot mới tùy vào lượt batch bên dưới.
-- `python -m eco.forex_factory` lưu HTML gzip, bản chuẩn hóa và manifest vào R2 riêng tư với từng SHA-256 và readback. Release công khai chỉ gồm trường lịch chuẩn hóa và provenance; pointer đối chiếu hash của release bất biến. Nội dung không đổi giữ release, chỉ cập nhật lần kiểm. Lỗi HTML, R2 hoặc checksum giữ bản tốt gần nhất. Chạy cùng batch lịch kinh tế hiện hữu, tải từ backend, không gọi nguồn từ trang ECO.
-- Dự báo trong bảng là từ snapshot hiện hành. Đánh giá v1 cần vintage dự báo thật sự ghi nhận trước công bố và định nghĩa metric đã kiểm chứng. Kịch bản ECO tiếp tục lấy input đã pin từ luồng số liệu chính thức bên dưới.
-
-### Thu thập Forex Factory khi runner bị từ chối
-
-Từ 21/12/2026, tác vụ Windows ETH-CBBI Forex Factory Collector chạy mỗi hai giờ và khi đăng nhập. Lệnh `scripts/run-forex-factory-capture.ps1` đọc quyền R2 giới hạn bucket từ DPAPI và gọi `python -m eco.forex_factory --capture`. Collector kiểm toàn bộ phạm vi, lưu HTML gzip bất biến vào R2 private ở `staged/forex-factory/`, kiểm hash và đọc lại trước khi ghi pointer capture. Không cần GitHub credential trên máy để thu thập. Log ở `%APPDATA%/ETH-CBBI/forex-factory-collector.log`.
-
-Workflow lịch kinh tế đọc capture bằng `--prefer-private-capture`. Capture tối đa sáu giờ, đúng range, URL và hash mới được dùng. Publisher kiểm parser và backup riêng trước khi đổi release; thời gian tải ghi theo collector. Khi capture chưa có, hết hạn hoặc cũ hơn lần công bố, workflow kiểm trực tiếp URL nguồn. Nếu cả hai đường truy cập lỗi thì giữ release trước và ghi trạng thái lỗi. Collector phụ thuộc máy Windows đang hoạt động và tài khoản đăng nhập. Từ máy có quyền truy cập, có thể chạy collector thủ công rồi gọi workflow_dispatch để cập nhật ngay.
+- ShowMyTrades: `https://showmytrades.com/api/public/calendar/v1?impact=all&days=30`, chín đồng tiền, mọi mức ảnh hưởng, lịch tới 30 ngày, lịch đã qua tối đa sáu giờ. API cache 15 phút. Lấy Actual, Forecast, Previous theo nguồn; giữ lịch sử đã quan sát tối đa 30 ngày. Sự kiện cũ từ Forex Factory giữ provenance riêng. Không suy diễn số liệu thiếu thành số 0.
+- Dự phòng: [Forex Factory weekly JSON](https://nfs.faireconomy.media/ff_calendar_thisweek.json), chỉ có lịch, dự báo và kỳ trước. Khi ShowMyTrades lỗi, dùng lịch sắp tới trong feed theo timestamp có offset, giữ kết quả quá khứ đã thu thập. Quyền dùng Forex Factory đã được người dùng xác nhận ngày 26/11/2026. Lần kiểm 21/12/2026 JSON tuần hiện tại HTTP 200 (49 sự kiện), JSON tuần sau HTTP 404, XML tuần hiện tại HTTP 200 nhưng không có Actual hoặc offset timezone trong từng hàng. Chọn JSON làm nguồn dự phòng; XML chỉ đối chiếu.
+- Bảng nhóm ngày, lọc và hiển thị giờ Việt Nam UTC+7, sự kiện cả ngày/chưa rõ giờ không đếm ngược. Đếm ngược cập nhật mỗi giây và trạng thái chờ số thực tế sau giờ công bố. Browser kiểm bản phát hành mỗi phút; dữ liệu mới phụ thuộc lịch chạy và cache nguồn, không cam kết live từng giây.
+- Workflow `calendar-feed-capture.yml` chạy mỗi hai giờ UTC và thủ công, độc lập với job số liệu chính thức, dùng cùng concurrency phát hành. `python -m eco.calendar_feeds collect` lưu body JSON gzip, bản chuẩn hóa và manifest trong R2 private `raw/calendar-feeds/`, kiểm readback SHA-256 trước khi đổi pointer staging. `python -m eco.calendar_feeds publish` kiểm lại các hash, nguồn, tuổi capture tối đa sáu giờ và release parent, rồi công bố snapshot bất biến. Nếu nội dung không đổi, trạng thái thành công được phát hành tối đa khoảng mỗi bốn giờ để giảm lượt build. Lỗi cả hai nguồn giữ bản tốt và báo status. Tác vụ HTML Windows cũ được thay thế sau khi xác minh workflow hosted.
+- Dự báo hiển thị trong lịch không phải consensus đã pin trước công bố. Đánh giá macro tiếp tục dùng dữ liệu chính thức và contract macro-cross-v1.0.1.
 
 ## Số liệu chính thức Mỹ dùng trong đánh giá ECO
 

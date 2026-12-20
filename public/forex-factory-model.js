@@ -2,6 +2,11 @@ const HASH = /^[a-f0-9]{64}$/;
 const RELEASE = /^ff-calendar-[a-f0-9]{20}$/;
 const SOURCE = 'https://calendar.forexfactory.com/calendar';
 const VERSION = 'forex-factory-calendar-v1.0.0';
+const FEED_VERSION = 'economic-calendar-feeds-v2.0.0';
+const FEED_SOURCES = {
+  showmytrades: 'https://showmytrades.com/api/public/calendar/v1?impact=all&days=30',
+  'forex-factory-feed': 'https://nfs.faireconomy.media/ff_calendar_thisweek.json',
+};
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const isTime = value => TIMESTAMP.test(value) && Number.isFinite(Date.parse(value));
@@ -15,9 +20,10 @@ export function verifyForexPointer(pointer) {
 }
 
 export function verifyForexCalendar(data, pointer) {
-  if (data?.calendar_version !== VERSION || data.release_id !== pointer.release_id || data.content_sha256 !== pointer.content_sha256
+  const v2 = data?.calendar_version === FEED_VERSION;
+  if ((data?.calendar_version !== VERSION && !v2) || data.release_id !== pointer.release_id || data.content_sha256 !== pointer.content_sha256
     || !DAY.test(data.coverage_start) || !DAY.test(data.coverage_end) || data.coverage_end < data.coverage_start
-    || !(new RegExp('^' + SOURCE.replaceAll('.', '\\.') + '\\?range=[a-z]{3}\\d{1,2}\\.\\d{4}-[a-z]{3}\\d{1,2}\\.\\d{4}$')).test(data.source?.url)
+    || !(v2 ? FEED_SOURCES[data.source?.provider] === data.source?.url && Boolean(data.source?.url) : (new RegExp('^' + SOURCE.replaceAll('.', '\\.') + '\\?range=[a-z]{3}\\d{1,2}\\.\\d{4}-[a-z]{3}\\d{1,2}\\.\\d{4}$')).test(data.source?.url))
     || !HASH.test(data.source.sha256) || !isTime(data.source.retrieved_at)
     || (data.revision_of !== null && !RELEASE.test(data.revision_of))
     || !Array.isArray(data.events) || data.events.length === 0
@@ -25,18 +31,19 @@ export function verifyForexCalendar(data, pointer) {
     throw Error('Bản lịch Forex Factory không hợp lệ.');
   }
   const backedUp = new Set(data.private_backup.map(object => {
-    const prefix = 'raw/forex-factory/' + data.release_id + '/';
+    const prefix = (v2 ? 'raw/calendar-feeds/' : 'raw/forex-factory/') + data.release_id + '/';
     if (!object.object_key.startsWith(prefix) || !HASH.test(object.sha256) || object.readback_verified !== true) {
       throw Error('Bản lịch Forex Factory không hợp lệ.');
     }
     return object.object_key.slice(prefix.length);
   }));
-  if (!['calendar.html.gz','calendar.json','manifest.json'].every(name => backedUp.has(name))) {
+  if (![v2 ? 'sources.json.gz' : 'calendar.html.gz','calendar.json','manifest.json'].every(name => backedUp.has(name))) {
     throw Error('Bản lịch Forex Factory không hợp lệ.');
   }
   const ids = new Set();
   for (const event of data.events) {
     if (!Number.isSafeInteger(event.id) || event.id <= 0 || ids.has(event.id)
+      || (v2 && !['showmytrades','forex-factory-feed','forex-factory-html'].includes(event.provider))
       || typeof event.title !== 'string' || !event.title || event.title.length > 180
       || !/^(?:[A-Z]{3}|All)$/.test(event.currency) || !['high','medium','low','holiday'].includes(event.impact)
       || !DAY.test(event.source_day) || event.source_day < data.coverage_start || event.source_day > data.coverage_end

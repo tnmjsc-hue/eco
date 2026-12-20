@@ -1,0 +1,76 @@
+name: Global economic calendar
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: daily-eth-publication
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Collect and archive calendar feeds
+        id: collect
+        continue-on-error: true
+        env:
+          R2_ACCOUNT_ID: '3ebcb7a2f66c7ae9b5804ff91e6ec702'
+          R2_BUCKET: eco-eth-private
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m eco.calendar_feeds collect
+      - name: Publish verified calendar capture
+        id: publish
+        if: steps.collect.outcome == 'success'
+        continue-on-error: true
+        env:
+          R2_ACCOUNT_ID: '3ebcb7a2f66c7ae9b5804ff91e6ec702'
+          R2_BUCKET: eco-eth-private
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m eco.calendar_feeds publish
+      - name: Verify calendar release
+        id: verify
+        if: steps.publish.outcome == 'success'
+        run: |
+          python -m unittest discover -s tests -p 'test_calendar_feeds.py' -v
+          node --test tests/forex-factory.test.mjs
+          git diff --check
+      - name: Commit calendar display assets
+        id: commit
+        if: always() && (steps.verify.outcome == 'success' || steps.collect.outcome == 'failure' || steps.publish.outcome == 'failure')
+        env:
+          VERIFY: ${{ steps.verify.outcome }}
+        run: |
+          git config user.name 'eco-daily[bot]'
+          git config user.email 'eco-daily[bot]@users.noreply.github.com'
+          git add -- public/data/forex-factory/status.json
+          if [ "$VERIFY" = 'success' ]; then
+            git add -- public/data/forex-factory/latest.json public/data/forex-factory/releases
+          fi
+          if ! git diff --cached --quiet; then
+            git diff --cached --check
+            git commit -m "Update global economic calendar ($(date -u +%F))"
+            git push origin HEAD:main
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy and verify calendar display assets
+        if: always() && steps.commit.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: node scripts/verify-calendar-feed-deploy.mjs
+      - name: Surface calendar failure
+        if: always() && (steps.collect.outcome == 'failure' || steps.publish.outcome == 'failure' || steps.verify.outcome == 'failure')
+        run: exit 1

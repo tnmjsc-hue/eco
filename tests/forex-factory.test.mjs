@@ -11,9 +11,15 @@ test('Forex Factory published release matches its immutable pointer and has veri
   const bytes = await readFile('public' + pointer.url);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),pointer.sha256);
   const data = verifyForexCalendar(JSON.parse(bytes),pointer);
-  assert.ok(data.events.some(event => event.actual !== null && event.forecast !== null));
+  if (data.calendar_version === 'forex-factory-calendar-v1.0.0') {
+    assert.ok(data.events.some(event => event.actual !== null && event.forecast !== null));
+  } else {
+    assert.ok(['showmytrades','forex-factory-feed'].includes(data.source.provider));
+    assert.ok(data.events.every(event => event.provider !== 'forex-factory-feed' || event.actual === null));
+    assert.throws(() => verifyForexCalendar({...data,source:{...data.source,url:'https://example.com/'}},pointer));
+  }
   assert.ok(data.events.some(event => event.currency !== 'USD'));
-  assert.ok(data.events.some(event => event.scheduled_at === null));
+  if (data.source.provider !== 'forex-factory-feed') assert.ok(data.events.some(event => event.scheduled_at === null));
   assert.throws(() => verifyForexPointer({...pointer,url:'https://example.com/'}));
   assert.throws(() => verifyForexCalendar({...data,events:[data.events[0],data.events[0]]},pointer));
   assert.throws(() => verifyForexCalendar({...data,private_backup:[]},pointer));

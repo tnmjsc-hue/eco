@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/styles.css?v=calendar-no-live-panel-1">
   <script defer src="/vendor/echarts.min.js?v=6.1.0"></script>
   <script defer src="/vendor/lucide.min.js?v=0.468.0"></script>
-  <script type="module" src="/app.js?v=calendar-row-link-1"></script>
+  <script type="module" src="/app.js?v=calendar-feeds-2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Đến nội dung</a>
@@ -53,10 +53,10 @@
         </section>
       </section>
       <section id="view-calendar" class="view" hidden>
-        <div class="page-heading"><div><p class="eyebrow">USD · GOLD · CRYPTO</p><h1>Lịch kinh tế</h1><p class="small muted">Lịch vĩ mô toàn cầu từ Forex Factory</p></div><button id="cal-refresh" class="icon-button" aria-label="Cập nhật lịch kinh tế"><i data-lucide="refresh-cw"></i></button></div>
-        <p id="ff-loading" class="loading" role="status">Đang xác minh lịch Forex Factory…</p>
+        <div class="page-heading"><div><p class="eyebrow">USD · GOLD · CRYPTO</p><h1>Lịch kinh tế</h1><p class="small muted">Lịch vĩ mô toàn cầu</p></div><button id="cal-refresh" class="icon-button" aria-label="Cập nhật lịch kinh tế"><i data-lucide="refresh-cw"></i></button></div>
+        <p id="ff-loading" class="loading" role="status">Đang xác minh lịch kinh tế…</p>
         <div id="ff-error" class="notice error" role="alert" hidden><span id="ff-error-text"></span> <button id="ff-retry" class="text-button">Thử lại</button></div>
-        <section id="ff-content" aria-label="Lịch vĩ mô toàn cầu từ Forex Factory" hidden>
+        <section id="ff-content" aria-label="Lịch vĩ mô toàn cầu" hidden>
           <p id="ff-freshness" class="small muted"></p>
           <div class="cal-toolbar">
             <div class="segmented" role="group" aria-label="Khoảng lịch kinh tế"><button data-cal-range="today" aria-pressed="false">Hôm nay</button><button data-cal-range="week" aria-pressed="true">Tuần này</button><button data-cal-range="next" aria-pressed="false">Tuần sau</button><button data-cal-range="month" aria-pressed="false">30 ngày</button><button data-cal-range="past" aria-pressed="false">30 ngày qua</button></div>
@@ -104,7 +104,7 @@
               <div class="table-wrap"><table class="macro-table"><thead><tr><th>Thước đo</th><th>Giá trị / ngày</th><th>Thay đổi giữa hai ngày</th></tr></thead><tbody id="market-rows"></tbody></table></div>
               <p class="small muted">Lợi suất: 1 bps = 0,01 điểm phần trăm. USD broad là chỉ số Fed, khác DXY; H.10 công bố trễ. ETH là giá đóng ngày UTC. Các thước đo có thể khác ngày; xem từng cặp ngày.</p>
               <div class="gold-source-links"><h3>Nguồn tham chiếu vàng và kỳ vọng Fed</h3><p class="small">Các liên kết sau mở dữ liệu tại nhà cung cấp. Chưa nhập giá vàng hoặc xác suất lãi suất vào kết luận vàng của ECO.</p><ul class="small"><li><a href="https://www.atlantafed.org/research-and-data/data/market-probability-tracker" target="_blank" rel="noreferrer">Atlanta Fed · Market Probability Tracker ↗</a> — kỳ vọng từ quyền chọn SOFR cho các quý tới; không phải xác suất của riêng cuộc họp FOMC kế tiếp.</li><li><a href="https://www.lbma.org.uk/prices-and-data/precious-metal-prices" target="_blank" rel="noreferrer">LBMA · Gold Price ↗</a> — giá chuẩn vàng London công bố trễ; việc hiển thị lại giá cần quyền dữ liệu phù hợp.</li></ul></div>
-              <p class="small"><strong>Consensus trước tin: chưa khả dụng.</strong> Đánh giá ECO cần dự báo được lưu trước khi công bố. Bảng lịch hiển thị dự báo từ snapshot Forex Factory hiện tại.</p>
+              <p class="small"><strong>Consensus trước tin: chưa khả dụng.</strong> Đánh giá ECO cần dự báo được lưu trước khi công bố. Bảng lịch hiển thị dự báo từ snapshot lịch kinh tế hiện tại.</p>
               <p class="small"><strong>Phản ứng quanh giờ công bố: chưa đo được.</strong> Chưa có cửa sổ giá intraday trước/sau thời điểm công bố thực. Biến động theo ngày bên trên không chứng minh do sự kiện gây ra.</p>
               <div class="proxy-links" hidden><a id="market-download" target="_blank" rel="noreferrer">Tải số đo JSON</a><a id="market-manifest" target="_blank" rel="noreferrer">Nguồn và hash số đo</a></div>
               <p class="small muted">Nguồn: Federal Reserve Board, US Treasury và Coin Metrics Community (CC BY-NC 4.0). Nghiên cứu phi thương mại; không phải xác suất hay khuyến nghị giao dịch.</p>

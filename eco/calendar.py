@@ -485,7 +485,7 @@ def private_snapshot_request():
 
 def backup_snapshot(folder, prefix="calendar"):
     """Bucket-limited SigV4 PUT/GET. No credentials, raw bodies or signed URLs in logs."""
-    if prefix not in {"calendar", "macro-market", "forex-factory"}:
+    if prefix not in {"calendar", "macro-market", "forex-factory", "calendar-feeds"}:
         raise ValueError("invalid private snapshot prefix")
     request = private_snapshot_request()
     results = []
