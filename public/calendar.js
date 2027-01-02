@@ -3,7 +3,7 @@ import { VIETNAM_TIME_ZONE, validateCalendar } from './calendar-model.js?v=offic
 import { initForexCalendar, refreshForexCalendar } from './forex-factory.js?v=official-calendar-20270102';
 import {refreshMacro,renderMacro} from './macro.js?v=official-calendar-20270102';
 import {refreshMarket,renderMarket} from './macro-market.js?v=official-calendar-20270102';
-import {refreshProbability,renderProbability} from './macro-probability.js?v=official-calendar-20270102';
+import {refreshProbability,renderProbability} from './macro-probability.js?v=probability-status-20270103';
 
 const $ = id => document.getElementById(id);
 const state = { data: null, status: null, checked: 0, busy: false, release: null, hash: null };

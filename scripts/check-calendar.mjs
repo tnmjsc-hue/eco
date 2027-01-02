@@ -22,6 +22,12 @@ try{
   await page.locator('#market-content').waitFor({state:'visible'});
   await page.locator('#prob-content').waitFor({state:'visible'});
   assert.equal(await page.locator('#prob-error').isVisible(),false,await page.locator('#prob-error').textContent());
+  const probabilityPointer=await (await page.request.get(new URL('/data/macro-probability/latest.json',url).href)).json();
+  const probabilityData=await (await page.request.get(new URL(probabilityPointer.url,url).href)).json();
+  if (!probabilityData.current_context.eligible) {
+    assert.match(await page.locator('#prob-note').innerText(),/Chưa ghi nhận case đủ điều kiện/);
+    for (const key of ['down','flat','up']) assert.equal(await page.locator(`#prob-${key}`).innerText(),'—');
+  }
   const probabilityState=await page.locator('#prob-state').innerText();
   if(probabilityState!=='Đã vượt kiểm tra ngoài mẫu nội bộ'){
     for(const key of ['down','flat','up'])assert.equal(await page.locator(`#prob-${key}`).innerText(),'—');
@@ -91,8 +97,20 @@ try{
   assert.equal(await page.locator('#cal-indicators article').count(),5);
   assert.equal(await page.locator('#macro-assets article').count(),3);
   assert.match(await page.locator('#macro-heading').innerText(),/chưa phải xu hướng giá/);
-  assert.match(await page.locator('#macro-market-check').innerText(),/USD broad (tăng|giảm|ít đổi).*ETH \/ USD (tăng|giảm|ít đổi).*Lợi suất thực Mỹ 10 năm (tăng|giảm|ít đổi)/);
-  assert.match(await page.locator('#macro-market-check').innerText(),/không đo phản ứng quanh giờ tin/);
+  const marketPointer = await (await page.request.get(new URL('/data/macro-market/latest.json',url).href)).json();
+  const marketData = await (await page.request.get(new URL(marketPointer.url,url).href)).json();
+  const marketSummary = await page.locator('#macro-market-check').innerText();
+  const seriesNames = {usd_broad:'USD broad',eth_usd:'ETH / USD',real_yield_10y:'Lợi suất thực Mỹ 10 năm'};
+  let hasUsableMarketObservation = false;
+  for (const [id,name] of Object.entries(seriesNames)) {
+    const metric = marketData.metrics.find(item=>item.metric_id===id);
+    const age = (Date.now()-Date.parse(metric.latest_date))/86400000;
+    const usable = metric.status==='measured' && metric.change!==null && age>=0 && age<=metric.max_age_days;
+    assert.equal(new RegExp(name+' (tăng|giảm|ít đổi)').test(marketSummary),usable,id);
+    hasUsableMarketObservation ||= usable;
+  }
+  if (hasUsableMarketObservation) assert.match(marketSummary,/không đo phản ứng quanh giờ tin/);
+  else assert.match(marketSummary,/Chưa có số đo thị trường đã xác minh/);
   assert.match(await page.locator('#macro-content').innerText(),/không dùng làm nhận định thị trường hiện tại/);
   assert.match(await page.locator('#macro-assets article').nth(1).innerText(),/Chưa đưa vào kết luận/);
   assert.equal(await page.locator('.gold-source-links a[href="https://www.atlantafed.org/research-and-data/data/market-probability-tracker"]').count(),1);
