@@ -30,6 +30,7 @@ SOURCES = {
     "fed_calendar": "https://www.federalreserve.gov/newsevents/calendar.htm",
     "dol_schedule": "https://oui.doleta.gov/unemploy/claims_arch.asp",
 }
+BEA_CURRENT_RELEASES = "https://www.bea.gov/news/current-releases"
 SERIES = {
     "cpi": ("CUSR0000SA0", "CPI m/m", "percent", "change_percent"),
     "payrolls": ("CES0000000001", "Nonfarm payrolls", "thousand_jobs", "change"),
@@ -259,16 +260,36 @@ def attach_bls_results(events, indicators, now, retrieved_at):
 
 def parse_bea_schedule(body):
     page = body.decode("utf-8-sig")
-    if "scheduled-releases-type-press" not in page:
-        raise ValueError("BEA release index lost expected rows")
+    blocks = re.findall(r'<tr class="scheduled-releases-type-press">(.*?)</tr>', page, re.S)
+    if len(blocks) < 20:
+        raise ValueError("BEA schedule coverage changed")
     releases = {}
-    for block in re.findall(r'<tr class="scheduled-releases-type-press">(.*?)</tr>', page, re.S):
+    for block in blocks:
         title = re.search(r'<td class="release-title[^>]*>(.*?)</td>', block, re.S)
         link = re.search(r'href="(/news/\d{4}/[a-zA-Z0-9/_-]+)"', block)
         if title and link:
             releases[plain(title[1])] = urllib.parse.urljoin("https://www.bea.gov", link[1])
-    if len(releases) < 20:
-        raise ValueError("BEA release index coverage changed")
+    return releases
+
+
+def parse_bea_current_releases(body):
+    page = body.decode("utf-8-sig")
+    releases = {}
+    for block in re.findall(r'<tr class="release-row">(.*?)</tr>', page, re.S):
+        link = re.search(r'<a href="(/news/\d{4}/[a-zA-Z0-9/_-]+)"[^>]*>(.*?)</a>', block, re.S)
+        timestamp = re.search(r'<time datetime="([^"]+)"', block)
+        if not link or not timestamp:
+            continue
+        when = datetime.fromisoformat(timestamp[1])
+        if when.utcoffset() is None:
+            raise ValueError("BEA current release time is missing its UTC offset")
+        key = (plain(link[2]), stamp(when))
+        url = urllib.parse.urljoin("https://www.bea.gov", link[1])
+        if key in releases and releases[key] != url:
+            raise ValueError("BEA current release has conflicting URLs")
+        releases[key] = url
+    if not releases:
+        raise ValueError("BEA current releases index has no dated links")
     return releases
 
 
@@ -316,8 +337,8 @@ def parse_bea_report(e, body, retrieved_at):
 def parse_fed_month(body, year, month, source_url):
     page = body.decode("utf-8-sig").replace("\r", "")
     headings = list(re.finditer(r'<div class="row cal-nojs__rowTitle"[^>]*>\s*<h4[^>]*>(.*?)</h4>', page, re.S))
-    if len(headings) < 3:
-        raise ValueError("Fed monthly calendar structure changed")
+    if "Statistical Releases" not in {plain(heading[1]) for heading in headings}:
+        raise ValueError("Fed monthly calendar statistical section is missing")
     choices = {"FOMC Minutes": ("minutes", "FOMC · biên bản họp", "medium", "policy"),
                "Beige Book": ("beige_book", "Fed Beige Book", "medium", "growth"),
                "G.17 - Industrial Production and Capacity Utilization": ("industrial_production", "Sản lượng công nghiệp Mỹ", "medium", "growth"),
@@ -337,6 +358,8 @@ def parse_fed_month(body, year, month, source_url):
             hour = int(clock[1]) % 12 + (12 if clock[3] == "p.m." else 0)
             when = datetime(year, month, int(day_text), hour, int(clock[2]), tzinfo=ZoneInfo("America/New_York"))
             events.append(event("fed", choice[0], choice[1], title, when, choice[2], choice[3], source_url))
+    if not any(e["kind"] in {"industrial_production", "consumer_credit"} for e in events):
+        raise ValueError("Fed monthly calendar has no supported statistical releases")
     return events
 
 
@@ -361,8 +384,11 @@ def parse_dol_schedule(body, start, end):
     if "Publication Schedule" not in page or "Thursday morning at 8:30am" not in page:
         raise ValueError("DOL weekly claims schedule changed")
     exceptions = set()
-    for day in re.findall(r'<td[^>]*>(Wednesday|Friday|Tuesday|Monday), ([A-Za-z]+ \d{1,2}, \d{4})</td>', page):
-        exceptions.add(datetime.strptime(day[1], "%B %d, %Y").date())
+    for month_day, year in re.findall(
+        r'<td[^>]*>\s*(?:Wednesday|Friday|Tuesday|Monday),\s*([A-Za-z]+ \d{1,2})(?:st|nd|rd|th)?,\s*(\d{4})\s*</td>',
+        page,
+    ):
+        exceptions.add(datetime.strptime(f"{month_day}, {year}", "%B %d, %Y").date())
     day = start.date()
     events = []
     while day <= end.date():
@@ -535,11 +561,15 @@ def run_batch(root=ROOT, now=None):
         indicators = parse_indicators(sources["bls_data"]["body"].encode())
         attach_bls_results(events, indicators, now, sources["bls_data"]["retrieved_at"])
         bea_releases = parse_bea_schedule(sources["bea_schedule"]["body"].encode())
-        for e in events:
-            when = datetime.fromisoformat(e["scheduled_at"].replace("Z", "+00:00"))
-            if e["provider"] != "bea" or e["kind"] not in {"pce", "gdp", "trade"} or not start <= when < now:
-                continue
-            url = bea_releases.get(e["source_title"])
+        past_bea_events = [e for e in events if e["provider"] == "bea" and e["kind"] in {"pce", "gdp", "trade"}
+                           and start <= datetime.fromisoformat(e["scheduled_at"].replace("Z", "+00:00")) < now]
+        current_releases = {}
+        if any(e["source_title"] not in bea_releases for e in past_bea_events):
+            # The annual schedule can drop the preceding year's release links in January.
+            sources["bea_current_releases"] = fetch_source("bea_current_releases", cache, now, 4 * 3600, BEA_CURRENT_RELEASES)
+            current_releases = parse_bea_current_releases(sources["bea_current_releases"]["body"].encode())
+        for e in past_bea_events:
+            url = bea_releases.get(e["source_title"]) or current_releases.get((e["source_title"], e["scheduled_at"]))
             if not url:
                 continue
             e["source_url"] = url

@@ -1,5 +1,5 @@
 import { translate as t, numberLocale } from './i18n.js?v=calendar-feeds-2';
-import { VIETNAM_TIME_ZONE, dayInZone, selectEvents, groupCalendarDays } from './calendar-model.js?v=calendar-vn-days-1';
+import { VIETNAM_TIME_ZONE, dayInZone, selectEvents, groupCalendarDays } from './calendar-model.js?v=official-calendar-20270102';
 import { verifyForexPointer, verifyForexCalendar, forexEventStatus, forexActualTone } from './forex-factory-model.js?v=calendar-actual-tone-1';
 
 const REFRESH_MS = 60_000;

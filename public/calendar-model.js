@@ -57,7 +57,8 @@ export function validateCalendar(data) {
     const fedMonth = /^fed_month_\d{6}$/.test(key) && /^https:\/\/www\.federalreserve\.gov\/newsevents\/\d{4}-[a-z]+\.htm$/.test(source.source_url);
     const beaReport = /^bea_report_bea_[a-zA-Z0-9_]+$/.test(key) && /^https:\/\/www\.bea\.gov\/news\/\d{4}\/[a-zA-Z0-9/_-]+$/.test(source.source_url);
     const dolReport = /^dol_report_\d{8}$/.test(key) && /^https:\/\/oui\.doleta\.gov\/press\/\d{4}\/\d{6}\.pdf$/.test(source.source_url);
-    if ((!fedMonth && !beaReport && !dolReport) || !/^[a-f0-9]{64}$/.test(source.sha256)
+    const beaCurrent = key === 'bea_current_releases' && source.source_url === 'https://www.bea.gov/news/current-releases';
+    if ((!fedMonth && !beaReport && !dolReport && !beaCurrent) || !/^[a-f0-9]{64}$/.test(source.sha256)
       || !Number.isFinite(Date.parse(source.retrieved_at)) || !Number.isFinite(Date.parse(source.checked_at))) throw Error('Nguồn lịch không hợp lệ');
   }
   if (!Array.isArray(data.private_backup.objects) || data.private_backup.objects.length !== Object.keys(data.sources).length + 2

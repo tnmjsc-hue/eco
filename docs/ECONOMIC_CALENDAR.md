@@ -28,8 +28,9 @@ Luồng số liệu chính thức dùng trong đánh giá ECO bao phủ các s�
 
 Mỗi sự kiện giữ `scheduled_at`, `source_title`, `reference_period`, `data_vintage_at` và `data_status` riêng. Đã qua giờ dự kiến **không** tự động chuyển thành đã công bố. Hàng chưa đối chiếu được đúng kỳ để `actual/previous` null và UI nói rõ chưa xác minh.
 
-- BEA GDP, PCE và trade lấy `actual/previous` từ đúng bản tin có tiêu đề/kỳ tương ứng. PCE có thêm Core PCE; GDP là % annualized; trade là tỷ USD.
-- DOL lấy initial claims đã điều chỉnh mùa vụ từ PDF đúng ngày công bố; kỳ tham chiếu là tuần kết thúc, đơn vị nghìn. Kiểm ngày công bố và chuỗi tuần, không gán continuing claims vào initial claims.
+- BEA GDP, PCE và trade lấy `actual/previous` từ đúng bản tin có tiêu đề và kỳ tương ứng. PCE có thêm Core PCE. GDP tính theo % annualized và trade theo tỷ USD. Khi lịch năm thiếu liên kết của một sự kiện đã qua, ECO đối chiếu chính xác tiêu đề và giờ công bố với [danh sách bản tin mới nhất của BEA](https://www.bea.gov/news/current-releases).
+- DOL lấy initial claims đã điều chỉnh mùa vụ từ PDF đúng ngày công bố và kiểm chuỗi tuần. Kỳ tham chiếu là tuần kết thúc, đơn vị nghìn. Ngoại lệ ngày lễ có thể ghi ngày dưới dạng số thứ tự, như [ngày 23/12/2026](https://oui.doleta.gov/unemploy/claims_arch.asp).
+- Lịch tháng Fed có thể chỉ có mục Statistical Releases trong các tháng chưa chốt đầy đủ lịch. ECO kiểm mục này và các hàng công bố nhận diện được. [Lịch tháng 3/2027 của Fed](https://www.federalreserve.gov/newsevents/2027-march.htm).
 - BLS chỉ gắn năm series vào **sự kiện gần nhất đã qua** khi kỳ API khớp kỳ suy ra từ ngày công bố. Đây là **vintage mới nhất tại lúc batch tải**, có thể đã được revision; không được coi là số đúng bản tin tại thời điểm lịch sử. Các sự kiện BLS khác vẫn null nếu không có parser nguồn đúng kỳ.
 - `forecast` trong bảng ECO vẫn null vì các nguồn sơ cấp này không cung cấp consensus đã được cấp quyền. `previous` không thay thế `forecast`; không tự tính surprise từ hai cột đó.
 Số thực tế và kỳ trước trong bảng lịch được trình bày trung tính.

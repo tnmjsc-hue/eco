@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from urllib.error import HTTPError
 import urllib.error
 from unittest.mock import patch
 
@@ -150,6 +151,29 @@ class MarketTests(unittest.TestCase):
             self.assertEqual(status["stage"], "parse_measure")
             self.assertEqual(status["source"], "fed_yields")
             self.assertNotIn("private detail", str(status))
+
+    def test_new_year_treasury_404_uses_prior_official_feed_only_at_rollover(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write(root / f"configs/macro/{m.VERSION}.json", PROTOCOL)
+
+            def fetch(_root, key, url, _now):
+                if key == "treasury_real":
+                    raise HTTPError(url, 404, "No rows", {}, None)
+                return {"url": url}
+
+            with patch.object(m, "fetch_source", side_effect=fetch), patch.object(
+                m, "retain_source_vintage", side_effect=ValueError("stop after fetch"),
+            ) as verify:
+                with self.assertRaisesRegex(ValueError, "stop after fetch"):
+                    m.run(root, datetime(2027, 1, 2, tzinfo=timezone.utc))
+                sources = verify.call_args.args[1]
+                self.assertTrue(sources["treasury_real"]["url"].endswith("=2026"))
+                self.assertNotIn("treasury_real_prior", sources)
+                verify.reset_mock()
+                with self.assertRaises(HTTPError):
+                    m.run(root, datetime(2027, 1, 8, tzinfo=timezone.utc))
+                verify.assert_not_called()
 
     def test_cold_runner_recovers_original_retrieval_only_for_verified_same_hash(self):
         with tempfile.TemporaryDirectory() as temp:

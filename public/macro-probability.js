@@ -1,5 +1,5 @@
-import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=calendar-vn-days-1';
-import {loadProbability} from './macro-probability-model.js?v=prob-20261009a';
+import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=official-calendar-20270102';
+import {loadProbability} from './macro-probability-model.js?v=official-calendar-20270102';
 import {translate as t,numberLocale} from './i18n.js?v=calendar-feeds-2';
 const $=id=>document.getElementById(id);
 const STATES={collecting:'Đang thu thập mẫu',awaiting_calibration:'Chờ mẫu hiệu chỉnh',awaiting_test:'Chờ kiểm tra ngoài mẫu',validation_failed:'Chưa vượt kiểm định',validated_holdout:'Đã vượt kiểm tra ngoài mẫu nội bộ'};

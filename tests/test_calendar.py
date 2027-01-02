@@ -14,6 +14,38 @@ from eco import calendar as cal
 
 
 class CalendarTests(unittest.TestCase):
+    def test_fed_month_accepts_a_single_statistical_section(self):
+        url = "https://www.federalreserve.gov/newsevents/2027-march.htm"
+        page = b"""<div class="row cal-nojs__rowTitle"><h4>Statistical Releases </h4></div>
+        <div class="col-xs-2"><p>9:15 a.m.</p></div>
+        <div class="col-xs-7"><p>G.17 - Industrial Production and Capacity Utilization</p></div>
+        <div class="col-xs-3"><p>15</p></div>"""
+        rows = cal.parse_fed_month(page, 2027, 3, url)
+        self.assertEqual([(row["kind"], row["scheduled_at"]) for row in rows],
+                         [("industrial_production", "2027-03-15T13:15:00Z")])
+        with self.assertRaisesRegex(ValueError, "no supported statistical"):
+            cal.parse_fed_month(page.replace(b"Industrial Production", b"Unknown Release"), 2027, 3, url)
+        with self.assertRaisesRegex(ValueError, "section is missing"):
+            cal.parse_fed_month(page.replace(b"Statistical Releases", b"Other"), 2027, 3, url)
+
+    def test_bea_annual_schedule_accepts_unpublished_rows_and_current_matches_utc(self):
+        scheduled = b'<tr class="scheduled-releases-type-press"><td class="release-title">Pending</td></tr>'
+        self.assertEqual(cal.parse_bea_schedule(scheduled * 20), {})
+        current = b"""<tr class="release-row"><td><a href="/news/2026/pce" hreflang="en">
+        Personal Income and Outlays, November 2026</a></td>
+        <td><time datetime="2026-12-23T08:30:00-05:00">December 23, 2026</time></td></tr>"""
+        releases = cal.parse_bea_current_releases(current)
+        self.assertEqual(releases, {("Personal Income and Outlays, November 2026", "2026-12-23T13:30:00Z"):
+                                     "https://www.bea.gov/news/2026/pce"})
+        with self.assertRaises(ValueError):
+            cal.parse_bea_current_releases(current.replace(b"-05:00", b""))
+
+    def test_dol_holiday_schedule_accepts_ordinal_suffix(self):
+        schedule = b'Publication Schedule Thursday morning at 8:30am <td>Wednesday, December 23rd, 2026</td>'
+        rows = cal.parse_dol_schedule(schedule, datetime(2026, 12, 23, tzinfo=timezone.utc),
+                                      datetime(2026, 12, 24, tzinfo=timezone.utc))
+        self.assertEqual([row["scheduled_at"] for row in rows], ["2026-12-23T13:30:00Z"])
+
     def test_transient_source_error_retries_but_403_does_not(self):
         class Response:
             headers = {}

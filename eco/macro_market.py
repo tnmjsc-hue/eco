@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import re
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -324,7 +325,17 @@ def run(root=ROOT, now=None):
             urls["treasury_real_prior"] = urls["treasury_real"].replace(str(now.year), str(now.year - 1))
         for key, url in urls.items():
             source_key = key
-            sources[key] = fetch_source(root, key, url, now)
+            try:
+                sources[key] = fetch_source(root, key, url, now)
+            except urllib.error.HTTPError as exc:
+                # Treasury returns 404 for the new calendar year before the first observation.
+                if (key != "treasury_real" or exc.code != 404 or exc.url != url
+                        or now.month != 1 or now.day > protocol["metrics"]["real_yield_10y"]["max_age_days"]):
+                    raise
+        if "treasury_real" not in sources:
+            # Use the same official series from the previous year; the existing age gate
+            # decides whether its latest observation can be used.
+            sources["treasury_real"] = sources.pop("treasury_real_prior")
         stage = "verify_source_vintage"
         retain_source_vintage(root, sources, now)
         stage = "parse_measure"

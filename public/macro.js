@@ -1,6 +1,6 @@
-import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=calendar-vn-days-1';
+import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=official-calendar-20270102';
 import {translate as t,numberLocale} from './i18n.js?v=calendar-feeds-2';
-import {loadAssessment,METRICS} from './macro-model.js?v=prob-20261009a';
+import {loadAssessment,METRICS} from './macro-model.js?v=official-calendar-20270102';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const txt=v=>esc(t(v));

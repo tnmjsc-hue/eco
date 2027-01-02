@@ -1,5 +1,5 @@
-import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=calendar-vn-days-1';
-import {loadMarket} from './macro-market-model.js?v=prob-20261009a';
+import { VIETNAM_TIME_ZONE } from './calendar-model.js?v=official-calendar-20270102';
+import {loadMarket} from './macro-market-model.js?v=official-calendar-20270102';
 import {translate as t,numberLocale} from './i18n.js?v=calendar-feeds-2';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -1,4 +1,4 @@
-import {hashBytes,canonical,verifiedAsset} from './macro-model.js?v=prob-20261009a';
+import {hashBytes,canonical,verifiedAsset} from './macro-model.js?v=official-calendar-20270102';
 export const VERSION='macro-probability-v1.0.0';
 export const PROTOCOL_SHA='3ae63a0eb85f431bcdd8a8f9a0cdb770dbb5233bc1868831fd5b7cdda3e47101';
 const pattern=/^\/data\/macro-probability\/(?:records\/case-[a-f0-9]{20}|outcomes\/result-[a-f0-9]{20}|releases\/prob-[a-f0-9]{20}\/(?:report|manifest|inputs|protocol))\.json$/;
