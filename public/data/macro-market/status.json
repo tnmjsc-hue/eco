@@ -1,1 +1,1 @@
-{"checked_at":"2027-01-02T07:04:00.162819+00:00","failure_code":"http_404","last_good_retained":true,"outcome":"error","reason":"source_or_verification_failed","source":"treasury_real","stage":"fetch_source"}
+{"checked_at":"2027-01-02T17:02:38.895954+00:00","last_good_retained":false,"outcome":"published","release_id":"market-717109a46ba5a82e1c16"}
